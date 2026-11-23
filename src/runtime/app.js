@@ -700,6 +700,9 @@
     }
     function handleLogout() {
         const wasAdmin = state.viewMode === 'admin' || (state.currentUser && state.currentUser.role === 'admin');
+        if (wasAdmin && window.SaleeDB && typeof window.SaleeDB.logoutAdminServer === 'function') {
+            window.SaleeDB.logoutAdminServer();
+        }
         state.currentUser = null;
         state.adminLoginError = '';
         state.showOwnerPassword = false;

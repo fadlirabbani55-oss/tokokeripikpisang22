@@ -792,67 +792,104 @@
       console.warn('Supabase signOut warning:', err);
     }
   }
+  const ALLOWED_OWNER_EMAIL = 'fadlirabbani55@gmail.com';
   async function verifyLocalAdminLogin(email, password) {
     const inputEmail = String(email || '').trim().toLowerCase();
     const inputPassword = String(password || '');
 
     if (!inputEmail || !inputPassword) {
-      return { ok: false, error: 'Masukkan email dan password Admin.' };
+      return { ok: false, error: 'Masukkan email dan password Owner.' };
     }
 
-    // 1. Coba validasi melalui backend endpoint (/api/admin-login) jika tersedia
+    if (inputEmail !== ALLOWED_OWNER_EMAIL) {
+      return {
+        ok: false,
+        error: 'Akses ditolak. Hanya akun Owner resmi yang dapat masuk ke Dashboard Admin.',
+      };
+    }
+
+    // Validasi autentikasi melalui backend Vercel (/api/admin-login)
     try {
       if (window.location && window.location.protocol.startsWith('http')) {
         const resp = await fetch('/api/admin-login', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: inputEmail, password: inputPassword }),
         });
-        if (resp.status === 200) {
-          const data = await resp.json();
-          if (data && data.ok && data.user) {
-            return { ok: true, user: data.user };
-          }
-        } else if (resp.status === 401) {
-          const errData = await resp.json().catch(() => ({}));
-          return { ok: false, error: errData.error || 'Email atau password Admin salah.' };
+        const data = await resp.json().catch(() => ({}));
+        if (resp.status === 200 && data && data.ok && data.user) {
+          return { ok: true, user: data.user };
+        }
+        if (resp.status === 401 || resp.status === 403 || resp.status === 503) {
+          return {
+            ok: false,
+            error: data.error || 'Email atau password Owner salah.',
+          };
         }
       }
     } catch {
-      // Fallback ke autentikasi lokal sementara jika backend tidak berjalan
+      // Backend tidak dapat dijangkau
     }
 
-    // 2. Fallback autentikasi lokal sementara (untuk pengujian langsung di browser)
-    const cfg = window.SALEE_ADMIN_CONFIG || {};
-    const expectedEmail = String(cfg.EMAIL_ADMIN || '').trim().toLowerCase();
-    const expectedPassword = String(cfg.PASSWORD_ADMIN || '');
-
-    if (!expectedEmail || !expectedPassword) {
-      return {
-        ok: false,
-        error: 'Konfigurasi EMAIL_ADMIN / PASSWORD_ADMIN belum diatur.',
-      };
+    return {
+      ok: false,
+      error:
+        'Endpoint backend /api/admin-login tidak aktif. Pastikan website dijalankan di Vercel dengan Environment Variable PASSWORD_ADMIN.',
+    };
+  }
+  async function verifyAdminSessionServer() {
+    try {
+      if (window.location && window.location.protocol.startsWith('http')) {
+        const resp = await fetch('/api/admin-session', {
+          method: 'GET',
+          credentials: 'same-origin',
+        });
+        if (resp.status === 200) {
+          const data = await resp.json().catch(() => ({}));
+          if (
+            data &&
+            data.authenticated === true &&
+            data.user &&
+            String(data.user.email || '').toLowerCase() === ALLOWED_OWNER_EMAIL
+          ) {
+            saveAuthUser(data.user);
+            return { authenticated: true, user: data.user };
+          }
+        }
+        if (resp.status === 401 || resp.status === 403) {
+          const current = loadAuthUser();
+          if (current && current.role === 'admin') {
+            saveAuthUser(null);
+          }
+          return { authenticated: false };
+        }
+      }
+    } catch {
+      // Abaikan jika offline
     }
-
-    if (inputEmail === expectedEmail && inputPassword === expectedPassword) {
-      return {
-        ok: true,
-        user: {
-          id: 'usr-admin-owner',
-          email: expectedEmail,
-          full_name: cfg.ADMIN_NAME || 'Owner Keripik Pisang Salee',
-          phone: '',
-          role: 'admin',
-          localAdminVerified: true,
-        },
-      };
+    return { authenticated: false };
+  }
+  async function logoutAdminServer() {
+    try {
+      if (window.location && window.location.protocol.startsWith('http')) {
+        await fetch('/api/admin-logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+        });
+      }
+    } catch {
+      // Abaikan jika offline
     }
-
-    return { ok: false, error: 'Email atau password Admin salah.' };
   }
   function checkLocalAdminSession() {
     const u = loadAuthUser();
-    return Boolean(u && u.role === 'admin' && u.localAdminVerified === true);
+    return Boolean(
+      u &&
+        u.role === 'admin' &&
+        u.localAdminVerified === true &&
+        String(u.email || '').toLowerCase() === ALLOWED_OWNER_EMAIL
+    );
   }
   window.SaleeDB = {
     STORAGE_KEY,
@@ -872,6 +909,8 @@
     checkCurrentAdminSession,
     signOutSupabase,
     verifyLocalAdminLogin,
+    verifyAdminSessionServer,
+    logoutAdminServer,
     checkLocalAdminSession,
     resetToSeed: function () {
       const fresh = cloneSeed();

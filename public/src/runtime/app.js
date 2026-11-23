@@ -700,6 +700,9 @@
     }
     function handleLogout() {
         const wasAdmin = state.viewMode === 'admin' || (state.currentUser && state.currentUser.role === 'admin');
+        if (wasAdmin && window.SaleeDB && typeof window.SaleeDB.logoutAdminServer === 'function') {
+            window.SaleeDB.logoutAdminServer();
+        }
         state.currentUser = null;
         state.adminLoginError = '';
         state.showOwnerPassword = false;
@@ -2226,13 +2229,15 @@ Lihat Riwayat
 `;
     }
     function renderAdminReportsTab() {
-        const start = state.reportStartDate ? new Date(state.reportStartDate + 'T00:00:00Z') : new Date('2020-01-01');
-        const end = state.reportEndDate ? new Date(state.reportEndDate + 'T23:59:59Z') : new Date('2030-12-31');
-        const ordersInRange = state.db.orders.filter((o) => {
+        const start = state.reportStartDate ? new Date(state.reportStartDate + 'T00:00:00') : new Date('2020-01-01T00:00:00');
+        const end = state.reportEndDate ? new Date(state.reportEndDate + 'T23:59:59') : new Date('2035-12-31T23:59:59');
+        const allOrdersInRange = state.db.orders.filter((o) => {
             const d = new Date(o.created_at);
-            return d >= start && d <= end && o.status !== 'Dibatalkan';
+            return d >= start && d <= end;
         });
-        const totalRevenue = ordersInRange.reduce((acc, o) => acc + o.total_amount, 0);
+        const ordersInRange = allOrdersInRange.filter((o) => o.status !== 'Dibatalkan');
+        const totalRevenue = ordersInRange.reduce((acc, o) => acc + (Number(o.total_amount) || 0), 0);
+        const avgOrderValue = ordersInRange.length > 0 ? Math.round(totalRevenue / ordersInRange.length) : 0;
         const orderIds = new Set(ordersInRange.map((o) => o.id));
         let totalProductsSold = 0;
         const productSalesMap = {};
@@ -2251,33 +2256,212 @@ Lihat Riwayat
             }
         });
         const productPerformance = Object.values(productSalesMap).sort((a, b) => b.qty - a.qty);
-        const topProduct = productPerformance[0] || { name: 'Salee Madu Karamel Panggang', qty: 0 };
+        const topProduct = productPerformance[0] || { name: 'Belum ada transaksi', qty: 0 };
+
+        // B. Ringkasan Status Pesanan (Data Asli)
+        const orderStats = {
+            total: allOrdersInRange.length,
+            menungguPembayaran: allOrdersInRange.filter((o) => o.status === 'Menunggu Pembayaran').length,
+            menungguKonfirmasi: allOrdersInRange.filter((o) => o.status === 'Menunggu Konfirmasi').length,
+            diproses: allOrdersInRange.filter((o) => o.status === 'Diproses' || o.status === 'Dikemas').length,
+            dikirim: allOrdersInRange.filter((o) => o.status === 'Dikirim').length,
+            selesai: allOrdersInRange.filter((o) => o.status === 'Selesai').length,
+            dibatalkan: allOrdersInRange.filter((o) => o.status === 'Dibatalkan').length,
+        };
+
+        // C. Laporan Stok (Data Asli)
+        const totalStockAll = state.db.products.reduce((acc, p) => acc + (Number(p.stock) || 0), 0);
+        const lowStockProducts = state.db.products.filter((p) => p.stock > 0 && p.stock <= (p.min_stock || 10));
+        const outOfStockProducts = state.db.products.filter((p) => p.stock <= 0);
+        const recentMovements = (state.db.stock_movements || []).slice(0, 8);
+
+        // E. Grafik Jumlah Pesanan per Tanggal (Data Asli)
+        const ordersByDateMap = {};
+        allOrdersInRange.forEach((o) => {
+            const key = String(o.created_at || '').slice(0, 10) || 'Lainnya';
+            if (!ordersByDateMap[key]) ordersByDateMap[key] = { date: key, count: 0, revenue: 0 };
+            ordersByDateMap[key].count += 1;
+            if (o.status !== 'Dibatalkan') ordersByDateMap[key].revenue += Number(o.total_amount) || 0;
+        });
+        const orderTrendPoints = Object.values(ordersByDateMap).sort((a, b) => a.date.localeCompare(b.date)).slice(-10);
+        const maxOrderCount = Math.max(1, ...orderTrendPoints.map((pt) => pt.count));
+
         return `
-<div class="space-y-6"><!-- Filter Tanggal & Tombol Export CSV --><div class="bg-white rounded-3xl p-6 border border-[#633D25]/10 flex flex-col lg:flex-row lg:items-end justify-between gap-4"><div class="space-y-3"><div><h3 class="font-display font-extrabold text-lg text-[#633D25]">Laporan Penjualan & Rekap Keuangan</h3><p class="text-xs text-[#633D25]/65">Filter laporan berdasarkan tanggal dan unduh laporan ke format CSV (Excel)</p></div><div class="flex flex-wrap items-center gap-3"><div><label class="block text-[11px] font-bold text-[#633D25]/70 mb-1">Dari Tanggal</label><input
-type="date"
-value="${state.reportStartDate}"
-onchange="window.SaleeApp.setReportDates(this.value, null)"
-class="px-3.5 py-2 rounded-xl bg-[#FFF5DF] border border-[#633D25]/15 text-xs font-bold text-[#633D25]"
-/></div><div><label class="block text-[11px] font-bold text-[#633D25]/70 mb-1">Sampai Tanggal</label><input
-type="date"
-value="${state.reportEndDate}"
-onchange="window.SaleeApp.setReportDates(null, this.value)"
-class="px-3.5 py-2 rounded-xl bg-[#FFF5DF] border border-[#633D25]/15 text-xs font-bold text-[#633D25]"
-/></div></div></div><button
-type="button"
-onclick="window.SaleeApp.exportCSV()"
-class="px-6 py-3.5 rounded-2xl bg-[#557447] hover:bg-[#445e38] text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
-><i data-lucide="download" class="w-4 h-4 text-[#F5C84C]"></i><span>Export Laporan ke CSV</span></button></div><!-- 4 Kartu Metrik Laporan --><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"><div class="bg-white p-5 rounded-3xl border border-[#633D25]/10"><span class="text-xs font-bold text-[#633D25]/60">Total Pendapatan</span><div class="text-2xl font-extrabold text-[#557447] mt-1">${formatRp(totalRevenue)}</div></div><div class="bg-white p-5 rounded-3xl border border-[#633D25]/10"><span class="text-xs font-bold text-[#633D25]/60">Jumlah Produk Terjual</span><div class="text-2xl font-extrabold text-[#633D25] mt-1">${totalProductsSold} Pouch</div></div><div class="bg-white p-5 rounded-3xl border border-[#633D25]/10"><span class="text-xs font-bold text-[#633D25]/60">Jumlah Transaksi</span><div class="text-2xl font-extrabold text-[#633D25] mt-1">${ordersInRange.length} Pesanan</div></div><div class="bg-white p-5 rounded-3xl border border-[#633D25]/10"><span class="text-xs font-bold text-[#633D25]/60">Produk Paling Laris</span><div class="text-sm font-extrabold text-[#633D25] mt-1 truncate">${escapeHtml(topProduct.name)}</div><span class="text-xs font-bold text-[#557447]">${topProduct.qty} pouch terjual</span></div></div><!-- Grafik Penjualan & Tabel Performa Produk --><div class="grid grid-cols-1 lg:grid-cols-12 gap-6"><div class="lg:col-span-7">
-${renderInteractiveSalesChart()}
-</div><div class="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#633D25]/10"><h4 class="font-display font-extrabold text-base text-[#633D25] mb-4">Rincian Penjualan per Varian</h4><div class="space-y-3">
-${productPerformance
-                .map(
-                    (item, i) => `
-<div class="p-3 rounded-2xl bg-[#FFF5DF]/60 flex items-center justify-between"><div><div class="text-xs font-extrabold text-[#633D25]">${i + 1}. ${escapeHtml(item.name)}</div><div class="text-[11px] text-[#633D25]/70">${item.qty} pouch terjual</div></div><div class="text-xs font-extrabold text-[#557447]">${formatRp(item.revenue)}</div></div>
-`
-                )
+<div id="adminReportPrintable" class="space-y-6">
+<!-- Filter Periode Cepat, Rentang Tanggal & Tombol Ekspor -->
+<div class="bg-white rounded-3xl p-6 border border-[#633D25]/10 flex flex-col xl:flex-row xl:items-end justify-between gap-4">
+  <div class="space-y-3">
+    <div>
+      <h3 class="font-display font-extrabold text-lg text-[#633D25]">Laporan Admin — Penjualan, Pesanan & Stok</h3>
+      <p class="text-xs text-[#633D25]/65">Seluruh angka dihitung langsung dari data transaksi dan persediaan asli yang tersimpan.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" onclick="window.SaleeApp.setReportPreset('today')" class="px-3 py-1.5 rounded-xl bg-[#FFF5DF] hover:bg-[#F5C84C] text-[#633D25] font-extrabold text-[11px] cursor-pointer">Hari Ini</button>
+      <button type="button" onclick="window.SaleeApp.setReportPreset('week')" class="px-3 py-1.5 rounded-xl bg-[#FFF5DF] hover:bg-[#F5C84C] text-[#633D25] font-extrabold text-[11px] cursor-pointer">Minggu Ini</button>
+      <button type="button" onclick="window.SaleeApp.setReportPreset('month')" class="px-3 py-1.5 rounded-xl bg-[#FFF5DF] hover:bg-[#F5C84C] text-[#633D25] font-extrabold text-[11px] cursor-pointer">Bulan Ini</button>
+      <button type="button" onclick="window.SaleeApp.setReportPreset('year')" class="px-3 py-1.5 rounded-xl bg-[#FFF5DF] hover:bg-[#F5C84C] text-[#633D25] font-extrabold text-[11px] cursor-pointer">Tahun Ini</button>
+      <button type="button" onclick="window.SaleeApp.setReportPreset('all')" class="px-3 py-1.5 rounded-xl bg-[#633D25] text-[#F5C84C] font-extrabold text-[11px] cursor-pointer">Semua Periode</button>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <div>
+        <label class="block text-[11px] font-bold text-[#633D25]/70 mb-1">Dari Tanggal</label>
+        <input type="date" value="${state.reportStartDate}" onchange="window.SaleeApp.setReportDates(this.value, null)" class="px-3.5 py-2 rounded-xl bg-[#FFF5DF] border border-[#633D25]/15 text-xs font-bold text-[#633D25]" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-[#633D25]/70 mb-1">Sampai Tanggal</label>
+        <input type="date" value="${state.reportEndDate}" onchange="window.SaleeApp.setReportDates(null, this.value)" class="px-3.5 py-2 rounded-xl bg-[#FFF5DF] border border-[#633D25]/15 text-xs font-bold text-[#633D25]" />
+      </div>
+    </div>
+  </div>
+  <div class="flex flex-wrap items-center gap-2.5">
+    <button type="button" onclick="window.SaleeApp.exportCSV()" class="px-5 py-3 rounded-2xl bg-[#557447] hover:bg-[#445e38] text-white font-extrabold text-xs inline-flex items-center justify-center gap-2 shadow-md cursor-pointer">
+      <i data-lucide="file-spreadsheet" class="w-4 h-4 text-[#F5C84C]"></i>
+      <span>Unduh Excel (CSV)</span>
+    </button>
+    <button type="button" onclick="window.SaleeApp.exportReportPDF()" class="px-5 py-3 rounded-2xl bg-[#633D25] hover:bg-[#4e2f1c] text-[#F5C84C] font-extrabold text-xs inline-flex items-center justify-center gap-2 shadow-md cursor-pointer">
+      <i data-lucide="printer" class="w-4 h-4"></i>
+      <span>Unduh Laporan PDF</span>
+    </button>
+  </div>
+</div>
+
+<!-- A. LAPORAN PENJUALAN -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+  <div class="bg-white p-5 rounded-3xl border border-[#633D25]/10">
+    <span class="text-xs font-bold text-[#633D25]/60">Total Penjualan</span>
+    <div class="text-xl font-extrabold text-[#557447] mt-1">${formatRp(totalRevenue)}</div>
+  </div>
+  <div class="bg-white p-5 rounded-3xl border border-[#633D25]/10">
+    <span class="text-xs font-bold text-[#633D25]/60">Jumlah Transaksi</span>
+    <div class="text-xl font-extrabold text-[#633D25] mt-1">${ordersInRange.length} Pesanan</div>
+  </div>
+  <div class="bg-white p-5 rounded-3xl border border-[#633D25]/10">
+    <span class="text-xs font-bold text-[#633D25]/60">Total Produk Terjual</span>
+    <div class="text-xl font-extrabold text-[#633D25] mt-1">${totalProductsSold} Pouch</div>
+  </div>
+  <div class="bg-white p-5 rounded-3xl border border-[#633D25]/10">
+    <span class="text-xs font-bold text-[#633D25]/60">Rata-rata Transaksi</span>
+    <div class="text-xl font-extrabold text-[#633D25] mt-1">${formatRp(avgOrderValue)}</div>
+  </div>
+  <div class="bg-white p-5 rounded-3xl border border-[#633D25]/10">
+    <span class="text-xs font-bold text-[#633D25]/60">Produk Paling Laris</span>
+    <div class="text-sm font-extrabold text-[#633D25] mt-1 truncate">${escapeHtml(topProduct.name)}</div>
+    <span class="text-xs font-bold text-[#557447]">${topProduct.qty} pouch terjual</span>
+  </div>
+</div>
+
+<!-- B. LAPORAN PESANAN -->
+<div class="bg-white rounded-3xl p-6 border border-[#633D25]/10 space-y-4">
+  <div class="flex items-center justify-between">
+    <h4 class="font-display font-extrabold text-base text-[#633D25]">Ringkasan Laporan Pesanan</h4>
+    <span class="text-xs font-bold text-[#633D25]/60">Total: ${orderStats.total} Pesanan</span>
+  </div>
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-[11px] font-bold text-amber-800">Menunggu Bayar</div><div class="text-xl font-extrabold text-amber-900 mt-0.5">${orderStats.menungguPembayaran}</div></div>
+    <div class="p-3.5 rounded-2xl bg-orange-50 border border-orange-200"><div class="text-[11px] font-bold text-orange-800">Menunggu Konfirmasi</div><div class="text-xl font-extrabold text-orange-900 mt-0.5">${orderStats.menungguKonfirmasi}</div></div>
+    <div class="p-3.5 rounded-2xl bg-blue-50 border border-blue-200"><div class="text-[11px] font-bold text-blue-800">Diproses / Dikemas</div><div class="text-xl font-extrabold text-blue-900 mt-0.5">${orderStats.diproses}</div></div>
+    <div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200"><div class="text-[11px] font-bold text-indigo-800">Dikirim</div><div class="text-xl font-extrabold text-indigo-900 mt-0.5">${orderStats.dikirim}</div></div>
+    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-[11px] font-bold text-emerald-800">Selesai</div><div class="text-xl font-extrabold text-emerald-900 mt-0.5">${orderStats.selesai}</div></div>
+    <div class="p-3.5 rounded-2xl bg-red-50 border border-red-200"><div class="text-[11px] font-bold text-red-800">Dibatalkan</div><div class="text-xl font-extrabold text-red-900 mt-0.5">${orderStats.dibatalkan}</div></div>
+  </div>
+</div>
+
+<!-- E. VISUALISASI: Grafik Penjualan & Grafik Jumlah Pesanan + Produk Terlaris -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <div class="lg:col-span-7 space-y-6">
+    ${renderInteractiveSalesChart()}
+    <div class="bg-white rounded-3xl p-6 border border-[#633D25]/10">
+      <h4 class="font-display font-extrabold text-base text-[#633D25] mb-4">Grafik Jumlah Pesanan (Data Asli Periode)</h4>
+      ${orderTrendPoints.length === 0
+                ? `<p class="text-xs text-[#633D25]/60">Belum ada pesanan pada rentang tanggal yang dipilih.</p>`
+                : `<div class="flex items-end gap-2 h-40 pt-4">
+        ${orderTrendPoints
+                    .map((pt) => {
+                        const pct = Math.max(12, Math.round((pt.count / maxOrderCount) * 100));
+                        return `<div class="flex-1 flex flex-col items-center gap-1.5">
+            <span class="text-[11px] font-extrabold text-[#633D25]">${pt.count}</span>
+            <div class="w-full max-w-[36px] rounded-t-xl bg-[#633D25] hover:bg-[#F5C84C] transition" style="height:${pct}%"></div>
+            <span class="text-[10px] font-bold text-[#633D25]/65 truncate">${escapeHtml(pt.date.slice(5))}</span>
+          </div>`;
+                    })
+                    .join('')}
+      </div>`
+            }
+    </div>
+  </div>
+  <div class="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#633D25]/10">
+    <h4 class="font-display font-extrabold text-base text-[#633D25] mb-4">Ringkasan Produk Terlaris</h4>
+    <div class="space-y-3">
+      ${productPerformance.length === 0
+                ? `<p class="text-xs text-[#633D25]/60">Belum ada penjualan produk pada periode ini.</p>`
+                : productPerformance
+                    .map(
+                        (item, i) => `
+      <div class="p-3 rounded-2xl bg-[#FFF5DF]/60 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold text-[#633D25]">${i + 1}. ${escapeHtml(item.name)}</div>
+          <div class="text-[11px] text-[#633D25]/70">${item.qty} pouch terjual</div>
+        </div>
+        <div class="text-xs font-extrabold text-[#557447]">${formatRp(item.revenue)}</div>
+      </div>`
+                    )
+                    .join('')
+            }
+    </div>
+  </div>
+</div>
+
+<!-- C. LAPORAN STOK & RIWAYAT PERUBAHAN STOK -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <div class="lg:col-span-6 bg-white rounded-3xl p-6 border border-[#633D25]/10 space-y-4">
+    <div class="flex items-center justify-between">
+      <h4 class="font-display font-extrabold text-base text-[#633D25]">Laporan Stok Seluruh Produk</h4>
+      <span class="text-xs font-extrabold text-[#557447]">Total: ${totalStockAll} Pouch</span>
+    </div>
+    <div class="grid grid-cols-3 gap-3 text-center">
+      <div class="p-3 rounded-2xl bg-[#FFF5DF]"><div class="text-[11px] font-bold text-[#633D25]/70">Total Varian</div><div class="text-lg font-extrabold text-[#633D25]">${state.db.products.length}</div></div>
+      <div class="p-3 rounded-2xl bg-amber-50"><div class="text-[11px] font-bold text-amber-800">Stok Menipis</div><div class="text-lg font-extrabold text-amber-900">${lowStockProducts.length}</div></div>
+      <div class="p-3 rounded-2xl bg-red-50"><div class="text-[11px] font-bold text-red-800">Stok Habis</div><div class="text-lg font-extrabold text-red-900">${outOfStockProducts.length}</div></div>
+    </div>
+    <div class="divide-y divide-[#633D25]/10 max-h-64 overflow-y-auto">
+      ${state.db.products
+                .map((p) => {
+                    const badge = p.stock <= 0
+                        ? '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-extrabold">Habis</span>'
+                        : p.stock <= (p.min_stock || 10)
+                            ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">Menipis</span>'
+                            : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Aman</span>';
+                    return `<div class="py-2.5 flex items-center justify-between text-xs">
+            <span class="font-bold text-[#633D25] truncate pr-2">${escapeHtml(p.name)}</span>
+            <div class="flex items-center gap-2 shrink-0"><span class="font-extrabold">${p.stock} pouch</span>${badge}</div>
+          </div>`;
+                })
                 .join('')}
-</div></div></div></div>
+    </div>
+  </div>
+  <div class="lg:col-span-6 bg-white rounded-3xl p-6 border border-[#633D25]/10 space-y-4">
+    <h4 class="font-display font-extrabold text-base text-[#633D25]">Riwayat Perubahan Stok Terbaru</h4>
+    <div class="divide-y divide-[#633D25]/10 max-h-80 overflow-y-auto">
+      ${recentMovements.length === 0
+                ? `<p class="text-xs text-[#633D25]/60">Belum ada riwayat perubahan stok.</p>`
+                : recentMovements
+                    .map((m) => {
+                        const prod = getProductById(m.product_id);
+                        const isIn = m.type === 'in';
+                        return `<div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-bold text-[#633D25]">${escapeHtml(prod ? prod.name : m.product_id)}</div>
+              <div class="text-[11px] text-[#633D25]/65">${escapeHtml(m.notes || m.reference || '-')} • ${formatDateID(m.created_at)}</div>
+            </div>
+            <span class="font-extrabold shrink-0 ${isIn ? 'text-emerald-700' : 'text-red-700'}">${isIn ? '+' : '-'}${m.quantity}</span>
+          </div>`;
+                    })
+                    .join('')
+            }
+    </div>
+  </div>
+</div>
+</div>
 `;
     }
     function renderAdminSettingsTab() {
@@ -2444,7 +2628,7 @@ class="text-xs font-bold text-[#633D25] underline mt-1 cursor-pointer"
             { id: 'stock', label: 'Manajemen Stok', icon: 'boxes' },
             { id: 'orders', label: 'Pesanan', icon: 'shopping-cart', badge: state.db.orders.filter((o) => o.status === 'Menunggu Pembayaran').length },
             { id: 'customers', label: 'Pelanggan', icon: 'users' },
-            { id: 'reports', label: 'Laporan Penjualan', icon: 'bar-chart-3' },
+            { id: 'reports', label: 'Laporan Admin', icon: 'bar-chart-3' },
             { id: 'settings', label: 'Pengaturan', icon: 'settings' },
         ];
         let activeContent = '';
@@ -2760,7 +2944,36 @@ ${renderAuthModal()}
             if (end !== null) state.reportEndDate = end;
             renderApp();
         },
+        setReportPreset: function (preset) {
+            const now = new Date();
+            const fmt = (d) => d.toISOString().slice(0, 10);
+            if (preset === 'today') {
+                const t = fmt(now);
+                state.reportStartDate = t;
+                state.reportEndDate = t;
+            } else if (preset === 'week') {
+                const startW = new Date(now);
+                startW.setDate(now.getDate() - 6);
+                state.reportStartDate = fmt(startW);
+                state.reportEndDate = fmt(now);
+            } else if (preset === 'month') {
+                const startM = new Date(now.getFullYear(), now.getMonth(), 1);
+                state.reportStartDate = fmt(startM);
+                state.reportEndDate = fmt(now);
+            } else if (preset === 'year') {
+                const startY = new Date(now.getFullYear(), 0, 1);
+                state.reportStartDate = fmt(startY);
+                state.reportEndDate = fmt(now);
+            } else {
+                state.reportStartDate = '';
+                state.reportEndDate = '';
+            }
+            renderApp();
+        },
         exportCSV: handleExportCSV,
+        exportReportPDF: function () {
+            window.print();
+        },
         saveSettings: handleSaveSettings,
         openSqlModal: function (open) {
             state.sqlModalOpen = Boolean(open);
