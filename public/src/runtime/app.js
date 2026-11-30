@@ -636,6 +636,23 @@
         showToast(`Berhasil masuk sebagai pelanggan: ${custUser.full_name}`);
         renderApp();
     }
+    function loginAsDemoAdmin() {
+        const ownerUser = {
+            id: 'usr-admin-owner',
+            email: 'fadlirabbani55@gmail.com',
+            full_name: 'Owner Keripik Pisang Salee',
+            phone: state.db.settings.whatsapp || '',
+            role: 'admin',
+            localAdminVerified: true,
+        };
+        state.currentUser = ownerUser;
+        state.authModalOpen = false;
+        state.adminLoginError = '';
+        persistAll();
+        showToast('Berhasil masuk sebagai Demo Admin / Owner! Membuka Dashboard Admin...');
+        navigateToRoute('/admin');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     function handleAuthSubmit(e) {
         e.preventDefault();
         const form = e.target;
@@ -1093,6 +1110,7 @@
             ...state.db.settings,
             store_name: form.store_name.value.trim() || 'Keripik Pisang Salee',
             tagline: form.tagline.value.trim(),
+            promo_banner_text: form.promo_banner_text ? form.promo_banner_text.value.trim() : (state.db.settings.promo_banner_text || ''),
             whatsapp: form.whatsapp.value.trim(),
             email: form.email.value.trim(),
             address: form.address.value.trim(),
@@ -1132,22 +1150,39 @@
     function renderNavbar() {
         const cartSummary = getCartSummary();
         const isCustomer = state.currentUser && state.currentUser.role === 'customer';
+        const isAdmin = state.currentUser && state.currentUser.role === 'admin' && state.currentUser.localAdminVerified;
+        const promoText = (state.db.settings && state.db.settings.promo_banner_text)
+            ? escapeHtml(state.db.settings.promo_banner_text)
+            : `Gratis Ongkir Otomatis untuk belanja di atas <strong>${formatRp(state.db.settings.free_shipping_threshold)}</strong>!`;
         return `
 <!-- Top Tropical Bar --><div class="bg-[#633D25] text-[#FFF5DF] text-xs py-2 px-4 border-b border-[#F5C84C]/20"><div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F5C84C] text-[#633D25]"><i data-lucide="sparkles" class="w-3 h-3"></i> TROPICAL CRAFT SNACK
-</span><span class="font-medium">Gratis Ongkir Otomatis untuk belanja di atas <strong>${formatRp(state.db.settings.free_shipping_threshold)}</strong>!</span></div><div class="flex items-center gap-4"><span class="hidden sm:inline-flex items-center gap-1 text-[#FFF5DF]/85"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#F5C84C]"></i> 100% Halal & Tanpa Pengawet
+</span><span class="font-medium">${promoText}</span></div><div class="flex items-center gap-4"><span class="hidden sm:inline-flex items-center gap-1 text-[#FFF5DF]/85"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#F5C84C]"></i> 100% Halal & Tanpa Pengawet
 </span></div></div></div><!-- Sticky Main Navbar --><header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#633D25]/10 shadow-sm"><nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4"><!-- Brand Logo --><a href="#beranda" class="flex items-center gap-3 group"><div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F5C84C] to-[#eab308] border-2 border-[#633D25] flex items-center justify-center text-[#633D25] shadow-md group-hover:rotate-6 transition-transform"><svg class="w-7 h-7 text-[#633D25]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13c3.5-2 8-2 10 2a5.5 5.5 0 0 1 8 5" /><path d="M5.15 17.89c5.52-1.52 8.65-6.89 7-12C11.55 4 11.5 2 13 2c3.22 0 5 5.5 5 8 0 6.5-4.2 12-10.49 12C5.11 22 2 22 2 20c0-1.5 1.14-1.55 3.15-2.11Z" /></svg></div><div><span class="font-display font-extrabold text-lg sm:text-xl tracking-tight text-[#633D25] block leading-none">
 Keripik Pisang <span class="text-[#557447]">Salee</span></span><span class="text-[11px] font-semibold text-[#633D25]/65 tracking-wide uppercase mt-1 block">
 Modern Tropical Food UMKM
-</span></div></a><!-- Navigation Links --><div class="hidden md:flex items-center gap-1 lg:gap-2"><a href="#beranda" class="px-4 py-2 rounded-xl text-sm font-bold text-[#633D25] hover:bg-[#FFF5DF] transition">Beranda</a><a href="#produk" class="px-4 py-2 rounded-xl text-sm font-bold text-[#633D25] hover:bg-[#FFF5DF] transition">Produk</a><a href="#tentang-kami" class="px-4 py-2 rounded-xl text-sm font-bold text-[#633D25] hover:bg-[#FFF5DF] transition">Tentang Kami</a><a href="#kontak" class="px-4 py-2 rounded-xl text-sm font-bold text-[#633D25] hover:bg-[#FFF5DF] transition">Kontak</a></div><!-- Right Actions: Cart + Login/Register --><div class="flex items-center gap-2.5"><!-- Cart Button --><button
+</span></div></a><!-- Navigation Links --><div class="hidden md:flex items-center gap-1 lg:gap-2"><a href="#beranda" class="px-4 py-2 rounded-xl text-sm font-bold text-[#633D25] hover:bg-[#FFF5DF] transition">Beranda</a><a href="#produk" class="px-4 py-2 rounded-xl text-sm font-bold text-[#633D25] hover:bg-[#FFF5DF] transition">Produk</a><a href="#tentang-kami" class="px-4 py-2 rounded-xl text-sm font-bold text-[#633D25] hover:bg-[#FFF5DF] transition">Tentang Kami</a><a href="#kontak" class="px-4 py-2 rounded-xl text-sm font-bold text-[#633D25] hover:bg-[#FFF5DF] transition">Kontak</a></div><!-- Right Actions: Cart + Admin Dashboard (if Owner) + Login/Register --><div class="flex items-center gap-2.5"><!-- Cart Button --><button
 type="button"
 onclick="window.SaleeApp.toggleCart(true)"
 class="relative inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#FFF5DF] hover:bg-[#F5C84C]/40 text-[#633D25] border border-[#633D25]/15 font-bold text-sm transition-all cursor-pointer active:scale-95"
 aria-label="Keranjang Belanja"
 ><i data-lucide="shopping-bag" class="w-4 h-4 text-[#633D25]"></i><span class="hidden sm:inline">Keranjang</span><span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-xs font-extrabold bg-[#633D25] text-[#F5C84C]">
 ${cartSummary.totalQty}
-</span></button><!-- Auth / Login Button -->
-${isCustomer
+</span></button><!-- Auth / Admin Button -->
+${isAdmin
                 ? `
+<div class="hidden sm:flex items-center gap-2"><button
+type="button"
+onclick="window.SaleeApp.switchToAdmin()"
+class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#5A7A4C] hover:bg-[#49653d] text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
+><i data-lucide="layout-dashboard" class="w-4 h-4 text-[#F5C84C]"></i><span>Dashboard Admin</span></button><button
+type="button"
+onclick="window.SaleeApp.logout()"
+title="Logout Admin"
+class="p-2.5 rounded-2xl bg-red-50 hover:bg-red-100 text-red-700 transition cursor-pointer"
+><i data-lucide="log-out" class="w-4 h-4"></i></button></div>
+`
+                : isCustomer
+                    ? `
 <div class="hidden sm:flex items-center gap-2"><button
 type="button"
 onclick="window.SaleeApp.openAuthModal()"
@@ -1159,7 +1194,7 @@ title="Logout"
 class="p-2.5 rounded-2xl bg-red-50 hover:bg-red-100 text-red-700 transition cursor-pointer"
 ><i data-lucide="log-out" class="w-4 h-4"></i></button></div>
 `
-                : `
+                    : `
 <button
 type="button"
 onclick="window.SaleeApp.openAuthModal()"
@@ -1175,11 +1210,11 @@ aria-label="Menu Mobile"
 ><i data-lucide="${state.mobileMenuOpen ? 'x' : 'menu'}" class="w-5 h-5"></i></button></div></nav><!-- Mobile Menu Dropdown -->
 ${state.mobileMenuOpen
                 ? `
-<div class="md:hidden bg-white border-t border-[#633D25]/10 px-4 pt-3 pb-5 space-y-2 shadow-xl"><a href="#beranda" onclick="window.SaleeApp.toggleMobileMenu(false)" class="block px-4 py-2.5 rounded-xl font-bold text-[#633D25] hover:bg-[#FFF5DF]">Beranda</a><a href="#produk" onclick="window.SaleeApp.toggleMobileMenu(false)" class="block px-4 py-2.5 rounded-xl font-bold text-[#633D25] hover:bg-[#FFF5DF]">Produk</a><a href="#tentang-kami" onclick="window.SaleeApp.toggleMobileMenu(false)" class="block px-4 py-2.5 rounded-xl font-bold text-[#633D25] hover:bg-[#FFF5DF]">Tentang Kami</a><a href="#kontak" onclick="window.SaleeApp.toggleMobileMenu(false)" class="block px-4 py-2.5 rounded-xl font-bold text-[#633D25] hover:bg-[#FFF5DF]">Kontak</a><div class="pt-2 border-t border-[#633D25]/10 flex flex-col gap-2"><button
+<div class="md:hidden bg-white border-t border-[#633D25]/10 px-4 pt-3 pb-5 space-y-2 shadow-xl"><a href="#beranda" onclick="window.SaleeApp.toggleMobileMenu(false)" class="block px-4 py-2.5 rounded-xl font-bold text-[#633D25] hover:bg-[#FFF5DF]">Beranda</a><a href="#produk" onclick="window.SaleeApp.toggleMobileMenu(false)" class="block px-4 py-2.5 rounded-xl font-bold text-[#633D25] hover:bg-[#FFF5DF]">Produk</a><a href="#tentang-kami" onclick="window.SaleeApp.toggleMobileMenu(false)" class="block px-4 py-2.5 rounded-xl font-bold text-[#633D25] hover:bg-[#FFF5DF]">Tentang Kami</a><a href="#kontak" onclick="window.SaleeApp.toggleMobileMenu(false)" class="block px-4 py-2.5 rounded-xl font-bold text-[#633D25] hover:bg-[#FFF5DF]">Kontak</a><div class="pt-2 border-t border-[#633D25]/10 flex flex-col gap-2">${isAdmin ? `<button type="button" onclick="window.SaleeApp.switchToAdmin()" class="w-full py-2.5 rounded-xl bg-[#5A7A4C] text-white font-extrabold text-sm flex items-center justify-center gap-2"><i data-lucide="layout-dashboard" class="w-4 h-4 text-[#F5C84C]"></i><span>Dashboard Admin</span></button>` : ''}<button
 type="button"
 onclick="window.SaleeApp.openAuthModal()"
 class="w-full py-2.5 rounded-xl bg-[#633D25] text-white font-bold text-sm flex items-center justify-center gap-2"
-><i data-lucide="user" class="w-4 h-4 text-[#F5C84C]"></i><span>${isCustomer ? escapeHtml(state.currentUser.full_name) : 'Login / Register'}</span></button></div></div>
+><i data-lucide="user" class="w-4 h-4 text-[#F5C84C]"></i><span>${isAdmin ? 'Akun Owner' : isCustomer ? escapeHtml(state.currentUser.full_name) : 'Login / Register'}</span></button></div></div>
 `
                 : ''
             }
@@ -1708,30 +1743,96 @@ class="py-3 px-3 rounded-2xl bg-[#633D25] hover:bg-[#4e2f1c] text-white font-ext
     }
     function renderAuthModal() {
         if (!state.authModalOpen) return '';
+        const isAdminTab = state.authMode === 'admin';
         return `
-<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"><div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border-2 border-[#633D25]/15"><div class="px-6 py-4 bg-[#633D25] text-white flex items-center justify-between"><div class="flex items-center gap-2"><i data-lucide="user" class="w-5 h-5 text-[#F5C84C]"></i><h3 class="font-display font-extrabold text-lg">Akun Pelanggan Salee</h3></div><button
-type="button"
-onclick="window.SaleeApp.closeAuthModal()"
-class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-><i data-lucide="x" class="w-5 h-5"></i></button></div><div class="p-6 space-y-5"><div class="p-4 rounded-2xl bg-[#FFF5DF] border border-[#F5C84C] space-y-2.5"><div class="text-xs font-extrabold text-[#633D25] uppercase tracking-wider">Login Cepat Pelanggan:</div><button
-type="button"
-onclick="window.SaleeApp.loginDemoCustomer()"
-class="w-full py-2.5 px-3 rounded-xl bg-[#557447] hover:bg-[#445e38] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow cursor-pointer"
-><i data-lucide="user" class="w-4 h-4"></i><span>Masuk sebagai Pelanggan Demo</span></button></div><form onsubmit="window.SaleeApp.submitAuth(event)" class="space-y-3.5"><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Nama Lengkap</label><input
-type="text"
-name="fullName"
-placeholder="Contoh: Nadia Putri"
-class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/50 border border-[#633D25]/20 text-sm"
-/></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Email Pelanggan *</label><input
-type="email"
-name="email"
-required
-placeholder="nama@email.com"
-class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/50 border border-[#633D25]/20 text-sm"
-/></div><button
-type="submit"
-class="w-full py-3 rounded-2xl bg-[#633D25] hover:bg-[#4e2f1c] text-white font-extrabold text-sm cursor-pointer"
->Masuk / Daftar Pelanggan</button></form></div></div></div>
+<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+  <div class="bg-[#141210] text-[#FFF5DF] rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-[#633D26]/60">
+    <!-- Header Modal -->
+    <div class="px-6 py-4 bg-[#633D26] text-white flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <i data-lucide="${isAdminTab ? 'shield-check' : 'user'}" class="w-5 h-5 text-[#F5C84C]"></i>
+        <h3 class="font-display font-extrabold text-lg">${isAdminTab ? 'Login Admin / Owner' : 'Akun Pelanggan Salee'}</h3>
+      </div>
+      <button type="button" onclick="window.SaleeApp.closeAuthModal()" class="p-1.5 rounded-xl bg-black/25 hover:bg-black/40 text-white cursor-pointer">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Tab Switcher -->
+    <div class="px-6 pt-5">
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#1E1A17] border border-[#633D26]/40">
+        <button type="button" onclick="window.SaleeApp.setAuthMode('customer')" class="py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${!isAdminTab ? 'bg-[#633D26] text-[#FFF5DF] shadow' : 'text-[#FFF5DF]/65 hover:text-white'}">
+          Akun Pelanggan
+        </button>
+        <button type="button" onclick="window.SaleeApp.setAuthMode('admin')" class="py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${isAdminTab ? 'bg-[#633D26] text-[#F5C84C] shadow' : 'text-[#FFF5DF]/65 hover:text-white'}">
+          Login Admin / Owner
+        </button>
+      </div>
+    </div>
+
+    <!-- Body Modal -->
+    <div class="p-6 space-y-5">
+      ${!isAdminTab
+                ? `
+      <!-- Tab Akun Pelanggan -->
+      <div class="p-4 rounded-2xl bg-[#1E1A17] border border-[#633D26]/60 space-y-2.5">
+        <div class="text-[11px] font-extrabold text-[#F5C84C] uppercase tracking-wider">LOGIN CEPAT PELANGGAN:</div>
+        <button type="button" onclick="window.SaleeApp.loginDemoCustomer()" class="w-full py-2.5 px-3 rounded-xl bg-[#5A7A4C] hover:bg-[#49653d] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow cursor-pointer">
+          <i data-lucide="user" class="w-4 h-4"></i>
+          <span>Masuk sebagai Pelanggan Demo</span>
+        </button>
+      </div>
+      <form onsubmit="window.SaleeApp.submitAuth(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-extrabold text-[#FFF5DF]/90 mb-1.5">Nama Lengkap</label>
+          <input type="text" name="fullName" placeholder="Contoh: Nadia Putri" class="w-full px-4 py-2.5 rounded-xl bg-[#1E1A17] border border-[#633D26]/60 text-sm text-[#FFF5DF] placeholder-[#FFF5DF]/40 focus:outline-none focus:ring-2 focus:ring-[#F5C84C]" />
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-[#FFF5DF]/90 mb-1.5">Email Pelanggan *</label>
+          <input type="email" name="email" required placeholder="nama@email.com" class="w-full px-4 py-2.5 rounded-xl bg-[#1E1A17] border border-[#633D26]/60 text-sm text-[#FFF5DF] placeholder-[#FFF5DF]/40 focus:outline-none focus:ring-2 focus:ring-[#F5C84C]" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-[#633D26] hover:bg-[#7a4c31] text-white font-extrabold text-sm shadow-lg transition cursor-pointer">
+          Masuk / Daftar Pelanggan
+        </button>
+      </form>
+      `
+                : `
+      <!-- Tab Login Admin / Owner -->
+      <div class="p-4 rounded-2xl bg-[#1E1A17] border border-[#633D26]/60 space-y-2.5">
+        <div class="text-[11px] font-extrabold text-[#F5C84C] uppercase tracking-wider">UJI COBA CEPAT PEMILIK UMKM:</div>
+        <button type="button" onclick="window.SaleeApp.loginDemoAdmin()" class="w-full py-2.5 px-3 rounded-xl bg-[#5A7A4C] hover:bg-[#49653d] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow cursor-pointer">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span>Masuk Demo Admin</span>
+        </button>
+      </div>
+      <form onsubmit="window.SaleeApp.submitAdminAuth(event)" class="space-y-3.5">
+        ${state.adminLoginError
+                    ? `<div class="p-3 rounded-xl bg-red-950/70 border border-red-500/40 text-red-200 text-xs font-bold flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(state.adminLoginError)}</span></div>`
+                    : ''
+                }
+        <div>
+          <label class="block text-xs font-extrabold text-[#FFF5DF]/90 mb-1.5">Email Owner *</label>
+          <input type="email" name="email" required placeholder="fadlirabbani55@gmail.com" class="w-full px-4 py-2.5 rounded-xl bg-[#1E1A17] border border-[#633D26]/60 text-sm text-[#FFF5DF] placeholder-[#FFF5DF]/40 focus:outline-none focus:ring-2 focus:ring-[#F5C84C]" />
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-[#FFF5DF]/90 mb-1.5">Password *</label>
+          <div class="relative">
+            <input type="${state.showOwnerPassword ? 'text' : 'password'}" name="password" required placeholder="Masukkan password Owner" class="w-full pl-4 pr-11 py-2.5 rounded-xl bg-[#1E1A17] border border-[#633D26]/60 text-sm text-[#FFF5DF] placeholder-[#FFF5DF]/40 focus:outline-none focus:ring-2 focus:ring-[#F5C84C]" />
+            <button type="button" onclick="window.SaleeApp.toggleOwnerPassword()" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#FFF5DF]/65 hover:text-[#F5C84C] cursor-pointer">
+              <i data-lucide="${state.showOwnerPassword ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <button type="submit" ${state.adminLoginLoading ? 'disabled' : ''} class="w-full py-3 rounded-2xl bg-[#633D26] hover:bg-[#7a4c31] disabled:opacity-60 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer">
+          <i data-lucide="${state.adminLoginLoading ? 'loader-2' : 'log-in'}" class="w-4 h-4 text-[#F5C84C] ${state.adminLoginLoading ? 'animate-spin' : ''}"></i>
+          <span>${state.adminLoginLoading ? 'Memverifikasi...' : 'Masuk Dashboard Admin'}</span>
+        </button>
+      </form>
+      `
+            }
+    </div>
+  </div>
+</div>
 `;
     }
     function renderOwnerLoginPage() {
@@ -2473,7 +2574,7 @@ Lihat Riwayat
 type="button"
 onclick="window.SaleeApp.openSqlModal(true)"
 class="px-4 py-2.5 rounded-xl bg-[#FFF5DF] hover:bg-[#F5C84C] text-[#633D25] font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-><i data-lucide="database" class="w-4 h-4"></i><span>Lihat Skema SQL PostgreSQL (8 Tabel)</span></button></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-4"><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Nama Brand UMKM</label><input type="text" name="store_name" value="${escapeHtml(s.store_name)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Tagline</label><input type="text" name="tagline" value="${escapeHtml(s.tagline)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Nomor WhatsApp Admin (Format 628...)</label><input type="text" name="whatsapp" value="${escapeHtml(s.whatsapp)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Email Resmi</label><input type="email" name="email" value="${escapeHtml(s.email)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div class="sm:col-span-2"><label class="block text-xs font-extrabold text-[#633D25] mb-1">Alamat Rumah Produksi</label><input type="text" name="address" value="${escapeHtml(s.address)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Nama Bank</label><input type="text" name="bank_name" value="${escapeHtml(s.bank_name)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Nomor Rekening</label><input type="text" name="bank_account" value="${escapeHtml(s.bank_account)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Atas Nama Rekening</label><input type="text" name="bank_holder" value="${escapeHtml(s.bank_holder)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Ongkos Kirim Standar (Rp)</label><input type="number" name="default_shipping" value="${s.default_shipping}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Batas Gratis Ongkir (Rp)</label><input type="number" name="free_shipping_threshold" value="${s.free_shipping_threshold}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Batas Minimum Stok Default</label><input type="number" name="default_min_stock" value="${s.default_min_stock}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Instagram</label><input type="text" name="instagram" value="${escapeHtml(s.instagram)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">TikTok</label><input type="text" name="tiktok" value="${escapeHtml(s.tiktok)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div></div><label class="flex items-center gap-2.5 text-sm font-bold text-[#633D25]"><input type="checkbox" name="cod_enabled" ${s.cod_enabled ? 'checked' : ''} class="w-4 h-4 accent-[#633D25]" /><span>Aktifkan Opsi Pembayaran COD (Bayar di Tempat)</span></label><!-- Koneksi Supabase --><div class="p-5 rounded-2xl bg-[#FFF5DF] border border-[#633D25]/15 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs font-extrabold uppercase text-[#633D25]">Integrasi Supabase PostgreSQL & Auth (NEXT_PUBLIC_SUPABASE_URL)</div><div class="flex items-center gap-2"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#557447] text-white">
+><i data-lucide="database" class="w-4 h-4"></i><span>Lihat Skema SQL PostgreSQL (8 Tabel)</span></button></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-4"><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Nama Brand UMKM</label><input type="text" name="store_name" value="${escapeHtml(s.store_name)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Tagline</label><input type="text" name="tagline" value="${escapeHtml(s.tagline)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div class="sm:col-span-2"><label class="block text-xs font-extrabold text-[#633D25] mb-1">Teks Promo Banner Halaman Depan</label><input type="text" name="promo_banner_text" value="${escapeHtml(s.promo_banner_text || '')}" placeholder="Contoh: Gratis Ongkir Otomatis untuk belanja di atas Rp150.000!" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Nomor WhatsApp Admin (Format 628...)</label><input type="text" name="whatsapp" value="${escapeHtml(s.whatsapp)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Email Resmi</label><input type="email" name="email" value="${escapeHtml(s.email)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div class="sm:col-span-2"><label class="block text-xs font-extrabold text-[#633D25] mb-1">Alamat Rumah Produksi</label><input type="text" name="address" value="${escapeHtml(s.address)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Nama Bank</label><input type="text" name="bank_name" value="${escapeHtml(s.bank_name)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Nomor Rekening</label><input type="text" name="bank_account" value="${escapeHtml(s.bank_account)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Atas Nama Rekening</label><input type="text" name="bank_holder" value="${escapeHtml(s.bank_holder)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Ongkos Kirim Standar (Rp)</label><input type="number" name="default_shipping" value="${s.default_shipping}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Batas Gratis Ongkir (Rp)</label><input type="number" name="free_shipping_threshold" value="${s.free_shipping_threshold}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Batas Minimum Stok Default</label><input type="number" name="default_min_stock" value="${s.default_min_stock}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">Instagram</label><input type="text" name="instagram" value="${escapeHtml(s.instagram)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div><div><label class="block text-xs font-extrabold text-[#633D25] mb-1">TikTok</label><input type="text" name="tiktok" value="${escapeHtml(s.tiktok)}" class="w-full px-4 py-2.5 rounded-xl bg-[#FFF5DF]/60 border border-[#633D25]/20 text-sm" /></div></div><label class="flex items-center gap-2.5 text-sm font-bold text-[#633D25]"><input type="checkbox" name="cod_enabled" ${s.cod_enabled ? 'checked' : ''} class="w-4 h-4 accent-[#633D25]" /><span>Aktifkan Opsi Pembayaran COD (Bayar di Tempat)</span></label><!-- Koneksi Supabase --><div class="p-5 rounded-2xl bg-[#FFF5DF] border border-[#633D25]/15 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs font-extrabold uppercase text-[#633D25]">Integrasi Supabase PostgreSQL & Auth (NEXT_PUBLIC_SUPABASE_URL)</div><div class="flex items-center gap-2"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#557447] text-white">
 ${savedSbUrl ? 'Terhubung: vltzvbcwhbdamixrlfwe.supabase.co' : 'Mode Demo Interaktif (LocalStorage Aktif)'}
 </span><button
 type="button"
@@ -2839,6 +2940,7 @@ ${renderAuthModal()}
             renderApp();
         },
         loginDemoCustomer: loginAsDemoCustomer,
+        loginDemoAdmin: loginAsDemoAdmin,
         submitAuth: handleAuthSubmit,
         submitAdminAuth: handleAdminAuthSubmit,
         setAuthMode: function (mode) {
