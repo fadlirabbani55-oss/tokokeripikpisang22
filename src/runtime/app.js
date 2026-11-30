@@ -1865,7 +1865,11 @@ class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[#633D25]/70 hover:t
 type="submit"
 ${state.adminLoginLoading ? 'disabled' : ''}
 class="w-full py-3.5 rounded-2xl bg-[#633D25] hover:bg-[#4e2f1c] disabled:opacity-60 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
-><i data-lucide="${state.adminLoginLoading ? 'loader-2' : 'log-in'}" class="w-4 h-4 text-[#F5C84C] ${state.adminLoginLoading ? 'animate-spin' : ''}"></i><span>${state.adminLoginLoading ? 'Memverifikasi...' : 'Masuk Dashboard Admin'}</span></button><div class="pt-3 border-t border-[#633D25]/10 text-center"><button
+><i data-lucide="${state.adminLoginLoading ? 'loader-2' : 'log-in'}" class="w-4 h-4 text-[#F5C84C] ${state.adminLoginLoading ? 'animate-spin' : ''}"></i><span>${state.adminLoginLoading ? 'Memverifikasi...' : 'Masuk Dashboard Admin'}</span></button><button
+type="button"
+onclick="window.SaleeApp.loginDemoAdmin()"
+class="w-full py-3 rounded-2xl bg-[#5A7A4C] hover:bg-[#49653d] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow transition cursor-pointer"
+><i data-lucide="shield-check" class="w-4 h-4 text-[#F5C84C]"></i><span>Masuk Demo Admin</span></button><div class="pt-3 border-t border-[#633D25]/10 text-center"><button
 type="button"
 onclick="window.SaleeApp.switchToStore()"
 class="text-xs font-bold text-[#633D25]/70 hover:text-[#633D25] inline-flex items-center gap-1 cursor-pointer"
