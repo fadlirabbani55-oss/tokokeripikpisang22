@@ -1771,18 +1771,11 @@ class="py-3 px-3 rounded-2xl bg-[#633D25] hover:bg-[#4e2f1c] text-white font-ext
     </div>
 
     <!-- Body Modal -->
-    <div class="p-6 space-y-5">
+    <div class="p-6">
       ${!isAdminTab
                 ? `
       <!-- Tab Akun Pelanggan -->
-      <div class="p-4 rounded-2xl bg-[#1E1A17] border border-[#633D26]/60 space-y-2.5">
-        <div class="text-[11px] font-extrabold text-[#F5C84C] uppercase tracking-wider">LOGIN CEPAT PELANGGAN:</div>
-        <button type="button" onclick="window.SaleeApp.loginDemoCustomer()" class="w-full py-2.5 px-3 rounded-xl bg-[#5A7A4C] hover:bg-[#49653d] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow cursor-pointer">
-          <i data-lucide="user" class="w-4 h-4"></i>
-          <span>Masuk sebagai Pelanggan Demo</span>
-        </button>
-      </div>
-      <form onsubmit="window.SaleeApp.submitAuth(event)" class="space-y-3.5">
+      <form onsubmit="window.SaleeApp.submitAuth(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-extrabold text-[#FFF5DF]/90 mb-1.5">Nama Lengkap</label>
           <input type="text" name="fullName" placeholder="Contoh: Nadia Putri" class="w-full px-4 py-2.5 rounded-xl bg-[#1E1A17] border border-[#633D26]/60 text-sm text-[#FFF5DF] placeholder-[#FFF5DF]/40 focus:outline-none focus:ring-2 focus:ring-[#F5C84C]" />
@@ -1798,14 +1791,7 @@ class="py-3 px-3 rounded-2xl bg-[#633D25] hover:bg-[#4e2f1c] text-white font-ext
       `
                 : `
       <!-- Tab Login Admin / Owner -->
-      <div class="p-4 rounded-2xl bg-[#1E1A17] border border-[#633D26]/60 space-y-2.5">
-        <div class="text-[11px] font-extrabold text-[#F5C84C] uppercase tracking-wider">UJI COBA CEPAT PEMILIK UMKM:</div>
-        <button type="button" onclick="window.SaleeApp.loginDemoAdmin()" class="w-full py-2.5 px-3 rounded-xl bg-[#5A7A4C] hover:bg-[#49653d] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow cursor-pointer">
-          <i data-lucide="shield-check" class="w-4 h-4"></i>
-          <span>Masuk Demo Admin</span>
-        </button>
-      </div>
-      <form onsubmit="window.SaleeApp.submitAdminAuth(event)" class="space-y-3.5">
+      <form onsubmit="window.SaleeApp.submitAdminAuth(event)" class="space-y-4">
         ${state.adminLoginError
                     ? `<div class="p-3 rounded-xl bg-red-950/70 border border-red-500/40 text-red-200 text-xs font-bold flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(state.adminLoginError)}</span></div>`
                     : ''
@@ -1827,6 +1813,12 @@ class="py-3 px-3 rounded-2xl bg-[#633D25] hover:bg-[#4e2f1c] text-white font-ext
           <i data-lucide="${state.adminLoginLoading ? 'loader-2' : 'log-in'}" class="w-4 h-4 text-[#F5C84C] ${state.adminLoginLoading ? 'animate-spin' : ''}"></i>
           <span>${state.adminLoginLoading ? 'Memverifikasi...' : 'Masuk Dashboard Admin'}</span>
         </button>
+        <div class="pt-3 border-t border-[#633D26]/40 text-center">
+          <button type="button" onclick="window.SaleeApp.closeAuthModal()" class="text-xs font-bold text-[#FFF5DF]/70 hover:text-[#F5C84C] inline-flex items-center gap-1 cursor-pointer">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            <span>Kembali ke Website Toko</span>
+          </button>
+        </div>
       </form>
       `
             }
@@ -1865,11 +1857,7 @@ class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[#633D25]/70 hover:t
 type="submit"
 ${state.adminLoginLoading ? 'disabled' : ''}
 class="w-full py-3.5 rounded-2xl bg-[#633D25] hover:bg-[#4e2f1c] disabled:opacity-60 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
-><i data-lucide="${state.adminLoginLoading ? 'loader-2' : 'log-in'}" class="w-4 h-4 text-[#F5C84C] ${state.adminLoginLoading ? 'animate-spin' : ''}"></i><span>${state.adminLoginLoading ? 'Memverifikasi...' : 'Masuk Dashboard Admin'}</span></button><button
-type="button"
-onclick="window.SaleeApp.loginDemoAdmin()"
-class="w-full py-3 rounded-2xl bg-[#5A7A4C] hover:bg-[#49653d] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow transition cursor-pointer"
-><i data-lucide="shield-check" class="w-4 h-4 text-[#F5C84C]"></i><span>Masuk Demo Admin</span></button><div class="pt-3 border-t border-[#633D25]/10 text-center"><button
+><i data-lucide="${state.adminLoginLoading ? 'loader-2' : 'log-in'}" class="w-4 h-4 text-[#F5C84C] ${state.adminLoginLoading ? 'animate-spin' : ''}"></i><span>${state.adminLoginLoading ? 'Memverifikasi...' : 'Masuk Dashboard Admin'}</span></button><div class="pt-3 border-t border-[#633D25]/10 text-center"><button
 type="button"
 onclick="window.SaleeApp.switchToStore()"
 class="text-xs font-bold text-[#633D25]/70 hover:text-[#633D25] inline-flex items-center gap-1 cursor-pointer"
